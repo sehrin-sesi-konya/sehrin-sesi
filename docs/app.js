@@ -52,6 +52,7 @@
   function cacheDom() {
     dom.workspace = $("workspace");
     dom.regionNav = $("regionNav");
+    dom.refreshBtn = $("refreshBtn");
     dom.modeBadge = $("modeBadge");
     dom.openCreateBtn = $("openCreateBtn");
     dom.categoryFilters = $("categoryFilters");
@@ -269,8 +270,66 @@
     } catch (_) {}
   }
 
+  async function getVoterHash() {
+    const raw = `sehrin-sesi::${state.clientToken}`;
+    if (window.crypto && window.crypto.subtle) {
+      try {
+        const bytes = new TextEncoder().encode(raw);
+        const digest = await window.crypto.subtle.digest("SHA-256", bytes);
+        return Array.from(new Uint8Array(digest))
+          .map((b) => b.toString(16).padStart(2, "0"))
+          .join("");
+      } catch (_) {}
+    }
+    return `fallback_${state.clientToken}`.replace(/[^a-zA-Z0-9_-]/g, "").padEnd(32, "0").slice(0, 64);
+  }
+
+  function getSupabaseConfig() {
+    const cfg = window.SEHRIN_SESI_CONFIG || {};
+    const url = String(cfg.SUPABASE_URL || "").trim().replace(/\/+$/, "");
+    const key = String(cfg.SUPABASE_ANON_KEY || "").trim();
+    if (!url || !key) return null;
+    return { url, key };
+  }
+
+  async function supabaseRpc(fnName, params) {
+    const cfg = getSupabaseConfig();
+    if (!cfg) throw new Error("Supabase yapılandırması eksik.");
+    const res = await fetch(`${cfg.url}/rest/v1/rpc/${fnName}`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        apikey: cfg.key,
+        Authorization: `Bearer ${cfg.key}`
+      },
+      body: JSON.stringify(params || {})
+    });
+    let data = null;
+    try {
+      data = await res.json();
+    } catch (_) {}
+    if (!res.ok) {
+      const msg = (data && (data.message || data.error || data.hint)) || "Bulut veritabanı isteği başarısız.";
+      throw new Error(msg);
+    }
+    return data;
+  }
+
   const DataService = {
     async detectBackend() {
+      if (getSupabaseConfig()) {
+        try {
+          const voterHash = await getVoterHash();
+          const data = await supabaseRpc("list_public_reports", { p_voter_hash: voterHash });
+          if (Array.isArray(data)) {
+            state.mode = "cloud";
+            state.initialCloudRows = data;
+            return;
+          }
+        } catch (_) {
+          // Bulut erişilemiyorsa yerel API veya demo moduna düş
+        }
+      }
       if (location.protocol === "file:") {
         state.mode = "demo";
         return;
@@ -295,6 +354,16 @@
     },
 
     async listReports() {
+      if (state.mode === "cloud") {
+        if (state.initialCloudRows) {
+          const rows = state.initialCloudRows;
+          state.initialCloudRows = null;
+          return rows;
+        }
+        const voterHash = await getVoterHash();
+        const data = await supabaseRpc("list_public_reports", { p_voter_hash: voterHash });
+        return Array.isArray(data) ? data : [];
+      }
       if (state.mode === "live") {
         const res = await fetch("/api/reports", {
           headers: { "X-Client-Token": state.clientToken }
@@ -310,6 +379,20 @@
     },
 
     async createReport(payload) {
+      if (state.mode === "cloud") {
+        const voterHash = await getVoterHash();
+        return supabaseRpc("create_public_report", {
+          p_title: payload.title,
+          p_description: payload.description,
+          p_category: payload.category,
+          p_lifecycle: payload.lifecycle,
+          p_neighborhood: payload.neighborhood,
+          p_lat: payload.lat,
+          p_lng: payload.lng,
+          p_photo_data: payload.photo_data || null,
+          p_voter_hash: voterHash
+        });
+      }
       if (state.mode === "live") {
         const res = await fetch("/api/reports", {
           method: "POST",
@@ -345,6 +428,13 @@
     },
 
     async toggleSupport(id) {
+      if (state.mode === "cloud") {
+        const voterHash = await getVoterHash();
+        return supabaseRpc("toggle_report_support", {
+          p_report_id: id,
+          p_voter_hash: voterHash
+        });
+      }
       if (state.mode === "live") {
         const res = await fetch(`/api/reports/${id}/support`, {
           method: "POST",
@@ -373,6 +463,13 @@
     },
 
     async voteResolve(id) {
+      if (state.mode === "cloud") {
+        const voterHash = await getVoterHash();
+        return supabaseRpc("vote_report_resolve", {
+          p_report_id: id,
+          p_voter_hash: voterHash
+        });
+      }
       if (state.mode === "live") {
         const res = await fetch(`/api/reports/${id}/resolve`, {
           method: "POST",
@@ -400,6 +497,14 @@
     },
 
     async submitFlag(id, reason) {
+      if (state.mode === "cloud") {
+        const voterHash = await getVoterHash();
+        return supabaseRpc("submit_report_flag", {
+          p_report_id: id,
+          p_voter_hash: voterHash,
+          p_reason: reason
+        });
+      }
       if (state.mode === "live") {
         const res = await fetch(`/api/reports/${id}/flag`, {
           method: "POST",
@@ -493,13 +598,18 @@
   }
 
   function updateModeBadge() {
-    if (state.mode === "live") {
+    if (state.mode === "cloud") {
+      dom.modeBadge.textContent = "● Canlı Bulut (Supabase)";
+      dom.modeBadge.className = "mode-badge live";
+      dom.modeBadge.title = "Herkesin aynı haritayı gördüğü ortak Supabase bulut veritabanı bağlı.";
+    } else if (state.mode === "live") {
       dom.modeBadge.textContent = "● Canlı Sunucu (SQLite)";
       dom.modeBadge.className = "mode-badge live";
+      dom.modeBadge.title = "Ortak Python/SQLite sunucusu bağlı.";
     } else {
       dom.modeBadge.textContent = "● Tarayıcı Demo Modu";
       dom.modeBadge.className = "mode-badge demo";
-      dom.modeBadge.title = "Yerel sunucu bağlı değil; veriler bu tarayıcıda saklanır.";
+      dom.modeBadge.title = "Ortak veritabanı bağlı değil; veriler bu tarayıcıda saklanır.";
     }
   }
 
@@ -1272,6 +1382,15 @@
 
     dom.exportCsvBtn.addEventListener("click", exportCsv);
     dom.exportJsonBtn.addEventListener("click", exportJson);
+
+    if (dom.refreshBtn) {
+      dom.refreshBtn.addEventListener("click", async () => {
+        dom.refreshBtn.classList.add("spinning");
+        await refreshReports();
+        showToast("Harita güncellendi.");
+        setTimeout(() => dom.refreshBtn.classList.remove("spinning"), 300);
+      });
+    }
   }
 
   async function boot() {
@@ -1282,6 +1401,14 @@
     await DataService.detectBackend();
     updateModeBadge();
     await refreshReports();
+
+    // Çok kullanıcılı modlarda (Supabase veya canlı sunucu) 25 sn'de bir sessiz senkron
+    setInterval(() => {
+      if (state.mode === "demo") return;
+      if (document.visibilityState !== "visible") return;
+      if (state.pickingLocation || dom.createDialog.open || dom.detailDialog.open) return;
+      refreshReports();
+    }, 25000);
   }
 
   if (document.readyState === "loading") {

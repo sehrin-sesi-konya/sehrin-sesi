@@ -25,7 +25,9 @@ from urllib.parse import parse_qs, urlparse
 
 BASE_DIR = Path(__file__).resolve().parent
 DOCS_DIR = BASE_DIR / "docs"
-DEFAULT_DB_PATH = BASE_DIR / "data" / "sehrin_sesi.db"
+DEFAULT_DB_PATH = Path(
+    os.environ.get("SEHRIN_SESI_DB_PATH", str(BASE_DIR / "data" / "sehrin_sesi.db"))
+)
 
 VALID_CATEGORIES = ("pothole", "transit", "lighting", "infra")
 VALID_LIFECYCLES = ("instant", "persistent")
@@ -781,9 +783,9 @@ def create_server(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Şehrin Sesi yerel web sunucusu")
-    parser.add_argument("--host", default="127.0.0.1", help="Dinlenecek IP (varsayılan: 127.0.0.1)")
-    parser.add_argument("--port", type=int, default=8080, help="Dinlenecek port (varsayılan: 8080)")
+    parser = argparse.ArgumentParser(description="Şehrin Sesi yerel/bulut web sunucusu")
+    parser.add_argument("--host", default=os.environ.get("HOST", "127.0.0.1"), help="Dinlenecek IP (varsayılan: 127.0.0.1)")
+    parser.add_argument("--port", type=int, default=int(os.environ.get("PORT", "8080")), help="Dinlenecek port (varsayılan: 8080)")
     args = parser.parse_args()
 
     server = create_server(host=args.host, port=args.port)

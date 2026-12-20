@@ -67,6 +67,11 @@ class SehrinSesiApiTests(unittest.TestCase):
         self.assertIn("text/html", ct_html)
         self.assertIn("Şehrin Sesi", html)
 
+        st_cfg, ct_cfg, cfg_js = self._req("GET", "/config.js")
+        self.assertEqual(st_cfg, 200)
+        self.assertIn("javascript", ct_cfg)
+        self.assertIn("SEHRIN_SESI_CONFIG", cfg_js)
+
         st_rep, _, rep_raw = self._req("GET", "/api/reports")
         self.assertEqual(st_rep, 200)
         reports = json.loads(rep_raw)["reports"]

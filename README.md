@@ -90,11 +90,21 @@ python -m unittest discover -s tests -v
 # Windows'ta: py -3 -m unittest discover -s tests -v
 ```
 
-### 3) GitHub Pages Üzerinde Canlı Yayınlama
+### 3) Herkese Açık Gerçek Canlı Sistem Kurulumu (3 Dakika)
 
-1. GitHub reposunda **Settings → Pages** bölümüne gidin.
-2. **Source:** `Deploy from a branch` → Branch: `main` → Folder: **`/docs`** seçip kaydedin.
-3. Uygulama birkaç saniye içinde sunucusuz *Tarayıcı Demo Modu* ile canlı yayına alınır.
+Uygulama, linke giren **herkesin aynı harita ve ortak veritabanı üzerinde canlı etkileşimde bulunabileceği** iki farklı ücretsiz dağıtım modelini hazır destekler:
+
+#### Seçenek A (Önerilen): GitHub Pages + Supabase (Uyku Yok, Kalıcı PostgreSQL)
+1. [supabase.com](https://supabase.com) üzerinde ücretsiz bir proje oluşturun.
+2. **SQL Editor → New Query** ekranında [`supabase/schema.sql`](supabase/schema.sql) dosyasının tamamını yapıştırıp **Run** deyin. *(8 Konya pilot kaydı, RLS güvenlik politikaları, PII filtresi ve 5 atomik RPC fonksiyonu otomatik kurulur.)*
+3. **Project Settings → API** ekranından **Project URL** ve **anon public key** değerlerini [`docs/config.js`](docs/config.js) dosyasına yapıştırıp GitHub'a pushlayın.
+4. GitHub reposunda **Settings → Pages → Source: `Deploy from a branch` → `main` / `/docs`** seçin.
+   - Uygulama açılışta otomatik olarak **`● Canlı Bulut (Supabase)`** moduna geçer ve 25 saniyede bir diğer kullanıcıların eklediği yeni pin/destekleri canlı eşitler.
+
+#### Seçenek B: Render.com (Docker Tek Tık Kurulum)
+Repo kökündeki [`Dockerfile`](Dockerfile) ve [`render.yaml`](render.yaml) ile doğrudan **Render Web Service** (Docker, Free, `/api/health`) olarak yayınlanabilir. *(Ücretsiz planda 15 dakika boş kalınca kısa uyku/soğuk başlangıç olur.)*
+
+*(Not: `docs/config.js` boş bırakılıp yalnız GitHub Pages açılırsa uygulama otomatik olarak sunucusuz **Tarayıcı Demo Modu (`localStorage`)** ile çalışır.)*
 
 ---
 
