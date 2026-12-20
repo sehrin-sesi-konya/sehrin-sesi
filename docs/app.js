@@ -286,7 +286,10 @@
 
   function getSupabaseConfig() {
     const cfg = window.SEHRIN_SESI_CONFIG || {};
-    const url = String(cfg.SUPABASE_URL || "").trim().replace(/\/+$/, "");
+    const url = String(cfg.SUPABASE_URL || "")
+      .trim()
+      .replace(/\/+$/, "")
+      .replace(/\/rest\/v1$/i, "");
     const key = String(cfg.SUPABASE_ANON_KEY || "").trim();
     if (!url || !key) return null;
     return { url, key };

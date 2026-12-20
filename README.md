@@ -4,6 +4,8 @@
 
 **Topluma Hizmet Uygulamaları** dersi kapsamında geliştirilen **Şehrin Sesi**, vatandaşların şehirde karşılaştıkları sorunları ve anlık gelişmeleri konum tabanlı olarak paylaştığı, birbirini uyardığı ve ortak talepleri görünür kıldığı bir **CivicTech (Kentsel Dayanışma)** web uygulamasıdır.
 
+🌐 **Canlı Uygulama (Herkese Açık Ortak Harita):** [https://kelkorsan.github.io/sehrin-sesi/](https://kelkorsan.github.io/sehrin-sesi/)
+
 ---
 
 ## 🎯 Konumlandırma: `Waze` + `Şikayetvar`
