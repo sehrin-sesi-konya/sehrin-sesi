@@ -1,0 +1,9 @@
+# Şehrin Sesi — Python Bağımlılıkları
+#
+# Bu proje bilinçli olarak yalnızca Python 3.10+ standart kütüphanesini kullanır:
+#   - http.server (ThreadingHTTPServer)
+#   - sqlite3 (WAL modu)
+#   - json, hashlib, re, datetime, mimetypes, urllib, argparse
+#
+# Herhangi bir ek pip paketi kurmanıza gerek yoktur.
+# Çalıştırmak için: py -3 app.py  (veya Windows'ta baslat.bat)

@@ -1,0 +1,18 @@
+{
+  "name": "Şehrin Sesi — Konya Dijital Dayanışma Ağı",
+  "short_name": "Şehrin Sesi",
+  "description": "Konum tabanlı kentsel dayanışma ve ortak talep haritası.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0D1829",
+  "theme_color": "#0D1829",
+  "lang": "tr",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

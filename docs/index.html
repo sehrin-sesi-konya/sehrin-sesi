@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0D1829">
+  <meta name="description" content="Şehrin Sesi — Konya'da başlayıp şehre yayılan konum tabanlı dijital dayanışma ve ortak talep ağı.">
+  <title>Şehrin Sesi — Konya Dijital Dayanışma Ağı</title>
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  >
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand">
+      <img src="./icon.svg" alt="" class="brand-logo" width="38" height="38">
+      <div class="brand-text">
+        <span class="brand-title">ŞEHRİN SESİ</span>
+        <span class="brand-subtitle">Konya Dijital Dayanışma Ağı</span>
+      </div>
+    </div>
+
+    <nav class="region-nav" aria-label="Konya hızlı bölge geçişleri" id="regionNav"></nav>
+
+    <div class="header-actions">
+      <span id="modeBadge" class="mode-badge" title="Veri kaynağı durumu">Bağlanıyor...</span>
+      <button type="button" id="openCreateBtn" class="btn btn-primary">
+        <span aria-hidden="true">+</span> Bildirim Oluştur
+      </button>
+    </div>
+  </header>
+
+  <main class="workspace" id="workspace" data-mobile-view="map">
+    <!-- Sol: İnteraktif Konya Haritası -->
+    <section class="map-section" aria-label="Konya bildirim haritası">
+      <div class="filter-bar" role="region" aria-label="Harita filtreleri">
+        <div class="filter-pills" id="categoryFilters">
+          <button type="button" class="pill active" data-category="all">Tümü</button>
+          <button type="button" class="pill pill-pothole" data-category="pothole">
+            <span class="dot">!</span> Yol Çukuru
+          </button>
+          <button type="button" class="pill pill-transit" data-category="transit">
+            <span class="dot">T</span> Tramvay / Ulaşım
+          </button>
+          <button type="button" class="pill pill-lighting" data-category="lighting">
+            <span class="dot">L</span> Aydınlatma
+          </button>
+          <button type="button" class="pill pill-infra" data-category="infra">
+            <span class="dot">+</span> Altyapı
+          </button>
+        </div>
+
+        <div class="filter-controls">
+          <input
+            type="search"
+            id="searchInput"
+            class="search-input"
+            placeholder="Mahalle, cadde veya sorun ara..."
+            aria-label="Bildirimlerde ara"
+          >
+          <label class="toggle-resolved">
+            <input type="checkbox" id="showResolvedToggle" checked>
+            <span>Çözülenleri göster</span>
+          </label>
+        </div>
+      </div>
+
+      <div id="pickBanner" class="pick-banner" hidden role="status" aria-live="polite">
+        <span>📍 Haritada sorunun yaşandığı noktaya tıklayın veya dokunun</span>
+        <button type="button" id="cancelPickBtn" class="btn btn-ghost-light btn-sm">İptal</button>
+      </div>
+
+      <div id="map" class="map-canvas" tabindex="0" aria-label="Konya etkileşimli harita"></div>
+
+      <div id="mapFallback" class="map-fallback" hidden>
+        <strong>Harita katmanı yüklenemedi (çevrimdışı ortam).</strong>
+        <p>İnternet bağlantısı olmadan da <em>Şehir Gündemi</em> ve <em>Bölge Verisi</em> sekmelerinden tüm bildirimleri inceleyip yeni kayıt oluşturabilirsiniz.</p>
+      </div>
+
+      <div class="map-legend" aria-label="Pin göstergesi">
+        <span class="legend-item"><span class="legend-dot active-pulse"></span> Yüksek Destek (15+)</span>
+        <span class="legend-item"><span class="legend-dot stale-ring"></span> Güncelliğini Yitirmiş Olabilir</span>
+        <span class="legend-item"><span class="legend-dot resolved-ring"></span> Çözüldü</span>
+      </div>
+    </section>
+
+    <!-- Sağ: Şehir Gündemi (Şikayetvar Ruhu) ve Bölge Verisi -->
+    <aside class="side-panel" aria-label="Şehir gündemi ve bölge verisi">
+      <div class="panel-tabs" role="tablist" aria-label="Panel sekmeleri">
+        <button type="button" role="tab" id="tabFeed" class="panel-tab active" aria-selected="true" aria-controls="feedPanel">
+          🔥 Şehir Gündemi
+        </button>
+        <button type="button" role="tab" id="tabStats" class="panel-tab" aria-selected="false" aria-controls="statsPanel">
+          📊 Bölge Verisi & Etki
+        </button>
+      </div>
+
+      <div id="feedPanel" class="tab-content active" role="tabpanel" aria-labelledby="tabFeed">
+        <div class="feed-toolbar">
+          <div class="feed-meta">
+            <strong id="visibleCount">0</strong> bildirim listeleniyor
+          </div>
+          <label class="sort-label">
+            <span class="sr-only">Sıralama</span>
+            <select id="sortSelect" class="sort-select" aria-label="Bildirim sıralaması">
+              <option value="support">En Çok Desteklenen (Ortak Talep)</option>
+              <option value="newest">En Yeni</option>
+              <option value="oldest_open">En Uzun Süredir Bekleyen</option>
+            </select>
+          </label>
+        </div>
+        <div id="reportList" class="report-list" aria-live="polite"></div>
+      </div>
+
+      <div id="statsPanel" class="tab-content" role="tabpanel" aria-labelledby="tabStats" hidden>
+        <div class="kpi-grid">
+          <div class="kpi-card kpi-teal">
+            <span class="kpi-value" id="kpiSupports">0</span>
+            <span class="kpi-label">Toplam Destek</span>
+          </div>
+          <div class="kpi-card kpi-coral">
+            <span class="kpi-value" id="kpiOpen">0</span>
+            <span class="kpi-label">Aktif Sorun</span>
+          </div>
+          <div class="kpi-card kpi-navy">
+            <span class="kpi-value" id="kpiResolved">0</span>
+            <span class="kpi-label">Çözülen Bildirim</span>
+          </div>
+        </div>
+
+        <section class="stats-block">
+          <h3>Kategori Dağılımı</h3>
+          <div id="categoryBars" class="bars-list"></div>
+        </section>
+
+        <section class="stats-block">
+          <h3>Bölge Yoğunluğu (Konya Pilot)</h3>
+          <div id="neighborhoodList" class="neighborhood-list"></div>
+        </section>
+
+        <section class="institutional-card">
+          <h3>Vatandaşın Sesi → Anlamlı Şehir Verisi</h3>
+          <p>
+            Resmî kurum desteği olmasa da vatandaşlar arası anlık dayanışma devam eder.
+            Aynı noktada biriken ortak talepleri açık veri olarak dışa aktarıp yerel yönetim,
+            muhtarlık veya ilgili birimlerle paylaşabilirsiniz.
+          </p>
+          <p class="tiny-note">
+            * Gösterilen başlangıç kayıtları temsilî pilot senaryolardır; gerçek kurum açıklaması değildir.
+          </p>
+          <div class="export-actions">
+            <button type="button" id="exportCsvBtn" class="btn btn-outline btn-sm">📥 CSV İndir</button>
+            <button type="button" id="exportJsonBtn" class="btn btn-outline btn-sm">📥 JSON İndir</button>
+          </div>
+        </section>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Mobil Alt Gezinme (<960px) -->
+  <nav class="mobile-nav" aria-label="Mobil görünüm geçişleri">
+    <button type="button" class="mobile-nav-btn active" data-view="map">
+      <span aria-hidden="true">🗺️</span> Harita
+    </button>
+    <button type="button" class="mobile-nav-btn" data-view="feed">
+      <span aria-hidden="true">🔥</span> Gündem
+    </button>
+    <button type="button" class="mobile-nav-btn" data-view="stats">
+      <span aria-hidden="true">📊</span> Veri
+    </button>
+  </nav>
+
+  <!-- Bildirim Detay Penceresi (Slayt 10 Ekran 02 & Slayt 13) -->
+  <dialog id="detailDialog" class="app-dialog" aria-labelledby="detailTitle">
+    <div class="dialog-header">
+      <div class="detail-badges" id="detailBadges"></div>
+      <button type="button" class="icon-close" data-close="detailDialog" aria-label="Kapat">×</button>
+    </div>
+    <div class="dialog-body">
+      <h2 id="detailTitle" class="detail-title"></h2>
+      <p id="detailLocation" class="detail-location"></p>
+      <div id="detailPhotoWrap" class="detail-photo-wrap" hidden>
+        <img id="detailPhoto" alt="Bildirim fotoğrafı" class="detail-photo">
+      </div>
+      <p id="detailDescription" class="detail-description"></p>
+
+      <div class="detail-times" id="detailTimes"></div>
+
+      <div class="disclaimer-box">
+        <strong>Doğrulama Durumu:</strong> Bu kayıt vatandaş bildirimidir; resmî kurum açıklaması değildir.
+        <span id="detailStaleNote" class="stale-inline" hidden>
+          ⏱️ Bu anlık bildirim 4 saatten uzun süredir yeniden doğrulanmadığı için güncelliğini yitirmiş olabilir.
+        </span>
+      </div>
+
+      <div class="detail-actions">
+        <button type="button" id="supportBtn" class="btn btn-primary btn-block"></button>
+        <button type="button" id="resolveBtn" class="btn btn-outline btn-block"></button>
+      </div>
+
+      <details class="moderation-box" id="moderationDetails">
+        <summary>🚩 Yanlış veya kötüye kullanım bildir (Moderasyon)</summary>
+        <div class="moderation-controls">
+          <select id="flagReasonSelect" class="form-control" aria-label="Raporlama sebebi">
+            <option value="yanlis_bilgi">Yanlış / yanıltıcı bilgi</option>
+            <option value="guncel_degil">Artık güncel değil / sorun giderildi</option>
+            <option value="kisisel_veri">Kişisel veri / plaka / telefon içeriyor</option>
+            <option value="uygunsuz">Uygunsuz içerik veya spam</option>
+          </select>
+          <button type="button" id="flagSubmitBtn" class="btn btn-danger btn-sm">Raporu Gönder</button>
+        </div>
+        <p id="flagStatusText" class="tiny-note"></p>
+      </details>
+    </div>
+  </dialog>
+
+  <!-- Yeni Bildirim Oluşturma Penceresi (Slayt 5 & Slayt 10 Ekran 03) -->
+  <dialog id="createDialog" class="app-dialog" aria-labelledby="createHeading">
+    <div class="dialog-header">
+      <div>
+        <span class="dialog-eyebrow">BİR BİLDİRİM, DÖRT BASİT ADIM</span>
+        <h2 id="createHeading" class="dialog-title">Yeni Bildirim Oluştur</h2>
+      </div>
+      <button type="button" class="icon-close" data-close="createDialog" aria-label="Kapat">×</button>
+    </div>
+
+    <form id="createForm" class="dialog-body" novalidate>
+      <fieldset class="form-group category-fieldset">
+        <legend class="form-label">1. Kategori seçin</legend>
+        <div class="category-grid">
+          <label class="cat-choice">
+            <input type="radio" name="category" value="pothole" checked>
+            <span class="cat-card cat-pothole"><strong>!</strong> Yol Çukuru</span>
+          </label>
+          <label class="cat-choice">
+            <input type="radio" name="category" value="transit">
+            <span class="cat-card cat-transit"><strong>T</strong> Tramvay / Ulaşım</span>
+          </label>
+          <label class="cat-choice">
+            <input type="radio" name="category" value="lighting">
+            <span class="cat-card cat-lighting"><strong>L</strong> Aydınlatma</span>
+          </label>
+          <label class="cat-choice">
+            <input type="radio" name="category" value="infra">
+            <span class="cat-card cat-infra"><strong>+</strong> Altyapı</span>
+          </label>
+        </div>
+      </fieldset>
+
+      <div class="form-group">
+        <span class="form-label">Bildirim ömrü</span>
+        <div class="lifecycle-row">
+          <label class="life-choice">
+            <input type="radio" name="lifecycle" value="persistent" checked>
+            <span>🏗️ Kalıcı Altyapı <small>(Çözülene kadar açık)</small></span>
+          </label>
+          <label class="life-choice">
+            <input type="radio" name="lifecycle" value="instant">
+            <span>⚡ Anlık Uyarı <small>(4 saat taze kalır)</small></span>
+          </label>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <span class="form-label">2. Konum belirleyin</span>
+        <div class="loc-actions">
+          <button type="button" id="pickMapBtn" class="btn btn-outline btn-sm">📍 Haritadan Nokta Seç</button>
+          <button type="button" id="useGpsBtn" class="btn btn-outline btn-sm">🎯 GPS Konumum</button>
+        </div>
+        <div class="coords-preview" id="coordsPreview">Henüz konum seçilmedi (haritadan tıklayın).</div>
+        <input type="hidden" id="latInput" name="lat">
+        <input type="hidden" id="lngInput" name="lng">
+        <label class="sr-only" for="neighborhoodInput">Mahalle veya cadde</label>
+        <input
+          type="text"
+          id="neighborhoodInput"
+          name="neighborhood"
+          class="form-control mt-sm"
+          maxlength="80"
+          placeholder="Mahalle / Cadde (örn: Selçuklu · Bosna Hersek Mah.)"
+          required
+        >
+      </div>
+
+      <!-- Akıllı Tekrar / Kümeleme Uyarısı (Tek Pin = Ortak Talep) -->
+      <div id="duplicateCallout" class="duplicate-callout" hidden>
+        <div>
+          <strong>🤝 Bu noktada benzer bir bildirim zaten var!</strong>
+          <p id="duplicateText"></p>
+        </div>
+        <button type="button" id="openDuplicateBtn" class="btn btn-primary btn-sm">
+          Mevcut Bildirimi Aç ve +1 Destekle
+        </button>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="titleInput">3. Kısa başlık <span class="char-count" id="titleCount">0/100</span></label>
+        <input
+          type="text"
+          id="titleInput"
+          name="title"
+          class="form-control"
+          maxlength="100"
+          placeholder="Örn: Fakülte girişinde kırık kaldırım taşı"
+          required
+        >
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="descInput">Açıklama <span class="char-count" id="descCount">0/600</span></label>
+        <textarea
+          id="descInput"
+          name="description"
+          class="form-control"
+          rows="3"
+          maxlength="600"
+          placeholder="Sorunu kısaca tarif edin (telefon, T.C. kimlik no, e-posta veya plaka yazmayınız)."
+          required
+        ></textarea>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="photoInput">4. Fotoğraf ekle <small>(isteğe bağlı)</small></label>
+        <input type="file" id="photoInput" accept="image/jpeg,image/png,image/webp" class="file-input">
+        <div id="photoPreviewWrap" class="photo-preview-wrap" hidden>
+          <img id="photoPreview" alt="Seçilen fotoğraf önizlemesi">
+          <button type="button" id="removePhotoBtn" class="btn btn-outline btn-sm">Kaldır</button>
+        </div>
+      </div>
+
+      <div class="privacy-note">
+        🔒 <strong>Gizlilik İlkesi:</strong> Kişisel bilgi, telefon numarası, T.C. kimlik no veya e-posta adresi paylaşılmamalıdır.
+      </div>
+
+      <p id="formError" class="form-error" hidden role="alert"></p>
+
+      <div class="dialog-footer">
+        <button type="button" class="btn btn-outline" data-close="createDialog">Vazgeç</button>
+        <button type="submit" id="submitReportBtn" class="btn btn-primary">Paylaş</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+  <script src="./seed-data.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
