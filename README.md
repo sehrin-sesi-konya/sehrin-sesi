@@ -124,12 +124,9 @@ Repo kökündeki [`Dockerfile`](Dockerfile) ve [`render.yaml`](render.yaml) ile 
 
 ---
 
-## 👥 Proje Ekibi
+## 🎓 Ders Bilgisi
 
-| Ad Soyad | Öğrenci No | Görev / Katkı |
-| --- | --- | --- |
-| *(Ekip Üyesi 1)* | `...` | Fikir, Sunum ve Tasarım |
-| *(Ekip Üyesi 2)* | `...` | Web / API Geliştirme ve Test |
+Bu proje, **Selçuk Üniversitesi Bilgisayar Mühendisliği Bölümü – Topluma Hizmet Uygulamaları** dersi kapsamında geliştirilmiştir.
 
 > **Not:** Uygulamadaki başlangıç kayıtları temsilî pilot senaryolardır; gerçek kullanıcı verisi veya resmî belediye/kurum açıklaması değildir.
 
